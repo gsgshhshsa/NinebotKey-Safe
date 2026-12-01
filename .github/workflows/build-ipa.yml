@@ -16,18 +16,33 @@ jobs:
       - name: Compile Swift to Mach-O
         run: |
           mkdir -p build/Payload/NinebotKey.app
-          # 使用 iOS SDK 编译所有 Swift 源码，生成可执行文件
+          
+          # 收集所有 Swift 源码
+          SWIFT_FILES=$(find . -name "*.swift" -not -path "*/.github/*")
+          
+          # 使用 iOS SDK 编译，显式链接所有用到的系统框架
           xcrun --sdk iphoneos swiftc \
-            -target arm64-apple-ios14.0 \
+            -target arm64-apple-ios15.0 \
+            -sdk $(xcrun --sdk iphoneos --show-sdk-path) \
+            -parse-as-library \
             -O \
+            -module-name NinebotKey \
+            -framework SwiftUI \
+            -framework UIKit \
+            -framework CoreBluetooth \
+            -framework Foundation \
+            -framework Combine \
+            -framework Security \
+            -framework CryptoKit \
             -o build/Payload/NinebotKey.app/NinebotKey \
-            $(find . -name "*.swift" -not -path "*/.github/*")
+            $SWIFT_FILES
 
       - name: Pack into Unsigned IPA
         run: |
           cd build
-          # 尝试把 Info.plist 拷进 Payload 中，如果有的话
-          if [ -f ../Info.plist ]; then cp ../Info.plist Payload/NinebotKey.app/; fi
+          # 直接从根目录拷贝你提供的 Info.plist
+          cp ../Info.plist Payload/NinebotKey.app/
+          # 打包为 zip 并重命名为 ipa
           zip -qry NinebotKey-unsigned.ipa Payload
 
       - name: Upload Artifact
