@@ -1,0 +1,38 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Compile Swift to Mach-O
+        run: |
+          mkdir -p build/Payload/NinebotKey.app
+          # 使用 iOS SDK 编译所有 Swift 源码，生成可执行文件
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios14.0 \
+            -O \
+            -o build/Payload/NinebotKey.app/NinebotKey \
+            $(find . -name "*.swift" -not -path "*/.github/*")
+
+      - name: Pack into Unsigned IPA
+        run: |
+          cd build
+          # 尝试把 Info.plist 拷进 Payload 中，如果有的话
+          if [ -f ../Info.plist ]; then cp ../Info.plist Payload/NinebotKey.app/; fi
+          zip -qry NinebotKey-unsigned.ipa Payload
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NinebotKey-unsigned-ipa
+          path: build/NinebotKey-unsigned.ipa
+          if-no-files-found: error
